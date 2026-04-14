@@ -13,10 +13,11 @@ import java.io.IOException;
 public class UOConfig {
     private static final String CONFIG_PATH = "config/uo-utils.json";
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    public static final boolean is_1_20_1 = true;
 
     private static UOConfig INSTANCE;
 
-    public boolean migration = true;
+    public boolean migration = !is_1_20_1;
     public boolean finder = false;
 
     public static UOConfig getInstance() {
@@ -76,4 +77,5 @@ public class UOConfig {
         getInstance().migration = enabled;
         getInstance().save();
     }
+
 }
