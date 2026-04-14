@@ -8,12 +8,15 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.block.Block;
+import net.minecraft.item.Item;
+import net.minecraft.registry.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import xyz.lazuline.utils.*;
@@ -25,6 +28,7 @@ public class UltimateOriginsUtilityMod implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		LOGGER.info("Initializing " + MOD_ID);
+		ModItems.register();
 
 		try {
 			// Load configurations first
@@ -36,7 +40,6 @@ public class UltimateOriginsUtilityMod implements ModInitializer {
 			registerCommands();
 			registerEventHandlers();
 			//new BlockIDFinder();
-
 			startBlockIDFinder();
 
 			LOGGER.info(MOD_ID + " initialization completed successfully");
