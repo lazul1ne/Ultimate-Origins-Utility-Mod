@@ -30,6 +30,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public class BlockUtils {
     private static final String CONFIG_PATH = "config/uo-block-replace.json";
+    private static final String ESTROGEN_BLOCKS = "config/uo-estrogen-fix.json";
     private static Map<String, String> blockMap = Collections.emptyMap();
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
@@ -39,6 +40,12 @@ public class BlockUtils {
             createDefaultConfig(file);
         } else {
             loadExistingConfig(file);
+        }
+        File estrogenfix = new File(ESTROGEN_BLOCKS);
+        if (!estrogenfix.exists()){
+            createEstrogenFix(estrogenfix);
+        } else {
+            loadExistingEstrogenFix(estrogenfix);
         }
     }
 
@@ -66,6 +73,29 @@ public class BlockUtils {
         }
     }
 
+    private static void createEstrogenFix(File file) {
+        try {
+            File configDir = file.getParentFile();
+            if (configDir != null && !configDir.exists()) {
+                configDir.mkdirs();
+            }
+
+            Map<String, String> sample = new HashMap<>();
+
+            sample.put("estrogen:centrifuge", "createestrogen:centrifuge");
+
+            try (FileWriter writer = new FileWriter(file)) {
+                GSON.toJson(sample, writer);
+            }
+
+            UltimateOriginsUtilityMod.LOGGER.info("Created estrogen config at: " + file.getAbsolutePath());
+            blockMap = sample;
+        } catch (IOException e) {
+            UltimateOriginsUtilityMod.LOGGER.error("Failed to create estrogen config: " + e.getMessage(), e);
+            blockMap = Collections.emptyMap();
+        }
+    }
+
     private static void loadExistingConfig(File file) {
         try (FileReader reader = new FileReader(file)) {
             Type mapType = new TypeToken<Map<String, String>>() {
@@ -79,6 +109,23 @@ public class BlockUtils {
             UltimateOriginsUtilityMod.LOGGER.info("Loaded " + blockMap.size() + " block mappings from config");
         } catch (IOException e) {
             UltimateOriginsUtilityMod.LOGGER.error("Failed to load config: " + e.getMessage(), e);
+            blockMap = Collections.emptyMap();
+        }
+    }
+
+    private static void loadExistingEstrogenFix(File file) {
+        try (FileReader reader = new FileReader(file)) {
+            Type mapType = new TypeToken<Map<String, String>>() {
+            }.getType();
+            blockMap = GSON.fromJson(reader, mapType);
+
+            if (blockMap == null) {
+                blockMap = Collections.emptyMap();
+            }
+
+            UltimateOriginsUtilityMod.LOGGER.info("Loaded " + blockMap.size() + " block mappings from estrogen config");
+        } catch (IOException e) {
+            UltimateOriginsUtilityMod.LOGGER.error("Failed to load estrogen config: " + e.getMessage(), e);
             blockMap = Collections.emptyMap();
         }
     }

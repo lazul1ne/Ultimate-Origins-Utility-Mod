@@ -29,6 +29,7 @@ public class UltimateOriginsUtilityMod implements ModInitializer {
 		try {
 			// Load configurations first
 			UOConfig.load(); // Initialize migration config
+			//Might separate into loadEstrogenConfig and loadDefaultConfig for testing.
 			BlockUtils.loadConfig();
 			InventoryUtils.loadConfig();
 
@@ -172,7 +173,7 @@ public class UltimateOriginsUtilityMod implements ModInitializer {
 			}
 		});
 
-		// World load event handler - ensure blocks are processed when worlds are loaded
+		// World load event handler which ensures blocks are processed when worlds are loaded
 		ServerWorldEvents.LOAD.register((server, world) -> {
 			if (UOConfig.isMigrationEnabled()) {
 				LOGGER.info("Migration enabled in config, processing newly loaded world: {}",
