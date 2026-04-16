@@ -31,7 +31,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class BlockUtils {
     private static final String CONFIG_PATH = "config/uo-block-replace.json";
     private static final String ESTROGEN_BLOCKS = "config/uo-estrogen-fix.json";
-    private static Map<String, String> blockMap = Collections.emptyMap();
+    private static Map<String, String> migrationBlockMap = Collections.emptyMap();
+    private static Map<String, String> estrogenFixBlockMap = Collections.emptyMap();
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     public static void loadConfig() {
@@ -41,8 +42,9 @@ public class BlockUtils {
         } else {
             loadExistingConfig(file);
         }
+
         File estrogenfix = new File(ESTROGEN_BLOCKS);
-        if (!estrogenfix.exists()){
+        if (!estrogenfix.exists()) {
             createEstrogenFix(estrogenfix);
         } else {
             loadExistingEstrogenFix(estrogenfix);
@@ -66,10 +68,10 @@ public class BlockUtils {
             }
 
             UltimateOriginsUtilityMod.LOGGER.info("Created default config at: " + file.getAbsolutePath());
-            blockMap = sample;
+            migrationBlockMap = sample;
         } catch (IOException e) {
             UltimateOriginsUtilityMod.LOGGER.error("Failed to create config: " + e.getMessage(), e);
-            blockMap = Collections.emptyMap();
+            migrationBlockMap = Collections.emptyMap();
         }
     }
 
@@ -89,10 +91,10 @@ public class BlockUtils {
             }
 
             UltimateOriginsUtilityMod.LOGGER.info("Created estrogen config at: " + file.getAbsolutePath());
-            blockMap = sample;
+            estrogenFixBlockMap = sample;
         } catch (IOException e) {
             UltimateOriginsUtilityMod.LOGGER.error("Failed to create estrogen config: " + e.getMessage(), e);
-            blockMap = Collections.emptyMap();
+            estrogenFixBlockMap = Collections.emptyMap();
         }
     }
 
@@ -100,16 +102,16 @@ public class BlockUtils {
         try (FileReader reader = new FileReader(file)) {
             Type mapType = new TypeToken<Map<String, String>>() {
             }.getType();
-            blockMap = GSON.fromJson(reader, mapType);
+            migrationBlockMap = GSON.fromJson(reader, mapType);
 
-            if (blockMap == null) {
-                blockMap = Collections.emptyMap();
+            if (migrationBlockMap == null) {
+                migrationBlockMap = Collections.emptyMap();
             }
 
-            UltimateOriginsUtilityMod.LOGGER.info("Loaded " + blockMap.size() + " block mappings from config");
+            UltimateOriginsUtilityMod.LOGGER.info("Loaded " + migrationBlockMap.size() + " block mappings from config");
         } catch (IOException e) {
             UltimateOriginsUtilityMod.LOGGER.error("Failed to load config: " + e.getMessage(), e);
-            blockMap = Collections.emptyMap();
+            migrationBlockMap = Collections.emptyMap();
         }
     }
 
@@ -117,26 +119,38 @@ public class BlockUtils {
         try (FileReader reader = new FileReader(file)) {
             Type mapType = new TypeToken<Map<String, String>>() {
             }.getType();
-            blockMap = GSON.fromJson(reader, mapType);
+            estrogenFixBlockMap = GSON.fromJson(reader, mapType);
 
-            if (blockMap == null) {
-                blockMap = Collections.emptyMap();
+            if (estrogenFixBlockMap == null) {
+                estrogenFixBlockMap = Collections.emptyMap();
             }
 
-            UltimateOriginsUtilityMod.LOGGER.info("Loaded " + blockMap.size() + " block mappings from estrogen config");
+            UltimateOriginsUtilityMod.LOGGER.info("Loaded " + estrogenFixBlockMap.size() + " block mappings from estrogen config");
         } catch (IOException e) {
             UltimateOriginsUtilityMod.LOGGER.error("Failed to load estrogen config: " + e.getMessage(), e);
-            blockMap = Collections.emptyMap();
+            estrogenFixBlockMap = Collections.emptyMap();
         }
     }
 
     public static Map<String, String> getBlockMap() {
-        return Collections.unmodifiableMap(blockMap);
+        return Collections.unmodifiableMap(migrationBlockMap);
+    }
+
+    public static Map<String, String> getEstrogenFixBlockMap() {
+        return Collections.unmodifiableMap(estrogenFixBlockMap);
     }
 
     public static void replaceAllBlocksAroundPlayer(ServerPlayerEntity player) {
+        replaceAllBlocksAroundPlayer(player, migrationBlockMap, "migration");
+    }
+
+    public static void replaceAllEstrogenFixBlocksAroundPlayer(ServerPlayerEntity player) {
+        replaceAllBlocksAroundPlayer(player, estrogenFixBlockMap, "estrogen fix");
+    }
+
+    private static void replaceAllBlocksAroundPlayer(ServerPlayerEntity player, Map<String, String> blockMap, String featureName) {
         if (blockMap.isEmpty()) {
-            UltimateOriginsUtilityMod.LOGGER.warn("No block mappings found!");
+            UltimateOriginsUtilityMod.LOGGER.warn("No {} mappings found!", featureName);
             return;
         }
 
@@ -150,8 +164,8 @@ public class BlockUtils {
         int viewDistance = world.getServer().getPlayerManager().getViewDistance();
 
         UltimateOriginsUtilityMod.LOGGER.info(
-                "Processing blocks around player {} at position (x={}, z={}) [chunk: {}, {}] with view distance {}",
-                player.getName().getString(), playerX, playerZ, playerChunkX, playerChunkZ, viewDistance
+                "Processing {} blocks around player {} at position (x={}, z={}) [chunk: {}, {}] with view distance {}",
+                featureName, player.getName().getString(), playerX, playerZ, playerChunkX, playerChunkZ, viewDistance
         );
         AtomicInteger blocksProcessed = new AtomicInteger();
         AtomicInteger chunksProcessed = new AtomicInteger();
@@ -178,26 +192,34 @@ public class BlockUtils {
                     // Process block entities first
                     for (BlockPos pos : blockEntityPositions) {
                         blocksProcessed.incrementAndGet();
-                        if (processBlock(world, pos)) {
+                        if (processBlock(world, pos, blockMap, featureName)) {
                             blocksReplaced.incrementAndGet();
                         }
                     }
 
                     // Scan chunk for target blocks
-                    processBlocksInChunk(world, chunk, blocksProcessed, blocksReplaced);
+                    processBlocksInChunk(world, chunk, blocksProcessed, blocksReplaced, blockMap, featureName);
                 }
             }
         }
 
         UltimateOriginsUtilityMod.LOGGER.info(String.format(
-                "Processed %d chunks, %d blocks around player %s. Replaced %d blocks.",
-                chunksProcessed.get(), blocksProcessed.get(), player.getName().getString(), blocksReplaced.get()
+                "Processed %d chunks, %d blocks around player %s for %s. Replaced %d blocks.",
+                chunksProcessed.get(), blocksProcessed.get(), player.getName().getString(), featureName, blocksReplaced.get()
         ));
     }
 
     public static void replaceAllBlocksInWorld(ServerWorld world) {
+        replaceAllBlocksInWorld(world, migrationBlockMap, "migration");
+    }
+
+    public static void replaceAllEstrogenFixBlocksInWorld(ServerWorld world) {
+        replaceAllBlocksInWorld(world, estrogenFixBlockMap, "estrogen fix");
+    }
+
+    private static void replaceAllBlocksInWorld(ServerWorld world, Map<String, String> blockMap, String featureName) {
         if (blockMap.isEmpty()) {
-            UltimateOriginsUtilityMod.LOGGER.warn("No block mappings found!");
+            UltimateOriginsUtilityMod.LOGGER.warn("No {} mappings found!", featureName);
             return;
         }
 
@@ -206,7 +228,7 @@ public class BlockUtils {
         int spawnChunkX = spawnPos.getX() >> 4;
         int spawnChunkZ = spawnPos.getZ() >> 4;
 
-        UltimateOriginsUtilityMod.LOGGER.info("Processing spawn chunks in world: {}", world.getRegistryKey());
+        UltimateOriginsUtilityMod.LOGGER.info("Processing {} spawn chunks in world: {}", featureName, world.getRegistryKey());
 
         // Process spawn area
         AtomicInteger blocksProcessed = new AtomicInteger();
@@ -230,28 +252,35 @@ public class BlockUtils {
                     List<BlockPos> positions = new ArrayList<>(chunk.getBlockEntities().keySet());
                     positions.forEach(pos -> {
                         blocksProcessed.incrementAndGet();
-                        if (processBlock(world, pos)) {
+                        if (processBlock(world, pos, blockMap, featureName)) {
                             blocksReplaced.incrementAndGet();
                         }
                     });
 
-                    processBlocksInChunk(world, chunk, blocksProcessed, blocksReplaced);
+                    processBlocksInChunk(world, chunk, blocksProcessed, blocksReplaced, blockMap, featureName);
                 }
             }
         }
 
         UltimateOriginsUtilityMod.LOGGER.info(String.format(
-                "Processed %d chunks, %d blocks in spawn area. Replaced %d blocks.",
-                chunksProcessed.get(), blocksProcessed.get(), blocksReplaced.get()
+                "Processed %d chunks, %d blocks in spawn area for %s. Replaced %d blocks.",
+                chunksProcessed.get(), blocksProcessed.get(), featureName, blocksReplaced.get()
         ));
 
         // Process player areas
         for (ServerPlayerEntity player : world.getPlayers()) {
-            replaceAllBlocksAroundPlayer(player);
+            replaceAllBlocksAroundPlayer(player, blockMap, featureName);
         }
     }
 
-    private static void processBlocksInChunk(ServerWorld world, WorldChunk chunk, AtomicInteger blocksProcessed, AtomicInteger blocksReplaced) {
+    private static void processBlocksInChunk(
+            ServerWorld world,
+            WorldChunk chunk,
+            AtomicInteger blocksProcessed,
+            AtomicInteger blocksReplaced,
+            Map<String, String> blockMap,
+            String featureName
+    ) {
         int startX = chunk.getPos().getStartX();
         int startZ = chunk.getPos().getStartZ();
         int endX = chunk.getPos().getEndX();
@@ -282,7 +311,7 @@ public class BlockUtils {
 
                         if (blocksToLookFor.contains(state.getBlock())) {
                             blocksProcessed.incrementAndGet();
-                            if (processBlock(world, pos)) {
+                            if (processBlock(world, pos, blockMap, featureName)) {
                                 blocksReplaced.incrementAndGet();
                             }
                         }
@@ -291,7 +320,7 @@ public class BlockUtils {
             }
         }
     }
-    private static boolean processBlock(ServerWorld world, BlockPos pos) {
+    private static boolean processBlock(ServerWorld world, BlockPos pos, Map<String, String> blockMap, String featureName) {
         BlockState state = world.getBlockState(pos);
         String oldId = Registries.BLOCK.getId(state.getBlock()).toString();
         String newId = blockMap.get(oldId);
@@ -317,8 +346,8 @@ public class BlockUtils {
             if (oldBe != null) {
                 nbt = oldBe.createNbtWithId();
                 oldBeId = nbt.getString("id");
-                UltimateOriginsUtilityMod.LOGGER.debug("Replacing block entity {} at {} with {}",
-                        oldId, pos, newId);
+                UltimateOriginsUtilityMod.LOGGER.debug("Replacing {} block entity {} at {} with {}",
+                        featureName, oldId, pos, newId);
                 world.removeBlockEntity(pos);
             }
 
@@ -348,8 +377,8 @@ public class BlockUtils {
             return result;
         } catch (Exception e) {
             UltimateOriginsUtilityMod.LOGGER.error(
-                    String.format("Failed to replace block at %s: %s -> %s",
-                            pos, oldId, newId), e
+                    String.format("Failed to replace %s block at %s: %s -> %s",
+                            featureName, pos, oldId, newId), e
             );
             return false;
         }

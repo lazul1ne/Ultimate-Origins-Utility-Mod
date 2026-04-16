@@ -18,6 +18,7 @@ public class UOConfig {
     private static UOConfig INSTANCE;
 
     public boolean migration = !is_1_20_1;
+    public boolean estrogenFix = false;
     public boolean finder = false;
 
     public static UOConfig getInstance() {
@@ -75,6 +76,15 @@ public class UOConfig {
 
     public static void setMigrationEnabled(boolean enabled) {
         getInstance().migration = enabled;
+        getInstance().save();
+    }
+
+    public static boolean isEstrogenFixEnabled() {
+        return getInstance().estrogenFix;
+    }
+
+    public static void setEstrogenFixEnabled(boolean enabled) {
+        getInstance().estrogenFix = enabled;
         getInstance().save();
     }
 

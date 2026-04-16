@@ -62,6 +62,23 @@ public class UltimateOriginsUtilityMod implements ModInitializer {
 			LOGGER.error("Error processing world migrations", e);
 		}
 	}
+
+	private void processWorldEstrogenFix(MinecraftServer server) {
+		if (!UOConfig.isEstrogenFixEnabled()) {
+			LOGGER.info("Estrogen fix is disabled in config, skipping world estrogen fix");
+			return;
+		}
+
+		LOGGER.info("Processing world estrogen fix (Estrogen fix enabled in config)");
+		try {
+			for (ServerWorld world : server.getWorlds()) {
+				LOGGER.info("Processing world: {}", world.getRegistryKey());
+				BlockUtils.replaceAllEstrogenFixBlocksInWorld(world);
+			}
+		} catch (Exception e) {
+			LOGGER.error("Error processing world estrogen fix", e);
+		}
+	}
 	public void startBlockIDFinder(){
 		if (UOConfig.isBlockIdFinderEnabled()) {
 			BlockIDFinder.register();
@@ -92,6 +109,27 @@ public class UltimateOriginsUtilityMod implements ModInitializer {
 			InventoryUtils.replaceAll(player);
 		} catch (Exception e) {
 			LOGGER.error("Error processing migrations for player: {}", player.getName().getString(), e);
+		}
+	}
+
+	private void processEstrogenFixForPlayer(ServerPlayerEntity player) {
+		if (!UOConfig.isEstrogenFixEnabled()) {
+			return;
+		}
+
+		player.sendMessage(Text.literal(
+				"§6[UO-Utils] §eEstrogen Fix Feature Active:\n" +
+						"§7This feature replaces the old estrogen block with the new createestrogen block due to the mod splitting in two in a previous update.\n" +
+						"§7It runs once per join and is recommended for worlds that still have the old blocks. Disable when not needed as this will cause slowdowns every time a player joins.\n\n" +
+						"§7To disable this feature and message, run: §f/uo-utils estrogenfix false"
+		));
+
+		try {
+			LOGGER.info("Processing estrogen fix for player: {}", player.getName().getString());
+			BlockUtils.loadConfig();
+			BlockUtils.replaceAllEstrogenFixBlocksAroundPlayer(player);
+		} catch (Exception e) {
+			LOGGER.error("Error processing estrogen fix for player: {}", player.getName().getString(), e);
 		}
 	}
 
@@ -150,6 +188,54 @@ public class UltimateOriginsUtilityMod implements ModInitializer {
 										return Command.SINGLE_SUCCESS;
 									})
 							)
+							)
+							.then(CommandManager.literal("estrogenfix")
+									.then(CommandManager.argument("enabled", BoolArgumentType.bool())
+											.executes(context -> {
+												boolean enabled = BoolArgumentType.getBool(context, "enabled");
+												UOConfig.setEstrogenFixEnabled(enabled);
+
+												ServerCommandSource source = context.getSource();
+												source.sendFeedback(
+														() -> Text.literal("UO-Utils estrogenfix " +
+																(enabled ? "enabled" : "disabled")),
+														true
+												);
+
+												if (enabled) {
+													processWorldEstrogenFix(source.getServer());
+													if (source.isExecutedByPlayer()) {
+														BlockUtils.loadConfig();
+														processEstrogenFixForPlayer(source.getPlayer());
+													}
+												}
+
+												return Command.SINGLE_SUCCESS;
+											})
+									)
+									// Add a subcommand to force execution without changing the enabled state
+									.then(CommandManager.literal("run")
+											.executes(context -> {
+												ServerCommandSource source = context.getSource();
+												source.sendFeedback(
+														() -> Text.literal("UO-Utils forcing estrogenfix run..."),
+														true
+												);
+
+												processWorldEstrogenFix(source.getServer());
+												if (source.isExecutedByPlayer()) {
+													BlockUtils.loadConfig();
+													processEstrogenFixForPlayer(source.getPlayer());
+												}
+
+												source.sendFeedback(
+														() -> Text.literal("UO-Utils estrogenfix run completed"),
+														true
+												);
+
+												return Command.SINGLE_SUCCESS;
+											})
+									)
 					)
 			);
 		});
@@ -163,6 +249,10 @@ public class UltimateOriginsUtilityMod implements ModInitializer {
 				BlockUtils.loadConfig();
 				processMigrationForPlayer(handler.player);
 			}
+			if (UOConfig.isEstrogenFixEnabled()) {
+				BlockUtils.loadConfig();
+				processEstrogenFixForPlayer(handler.player);
+			}
 		});
 
 		// Server start event handler
@@ -170,6 +260,10 @@ public class UltimateOriginsUtilityMod implements ModInitializer {
 			if (UOConfig.isMigrationEnabled()) {
 				LOGGER.info("Migration enabled in config, processing on server start");
 				processWorldMigrations(server);
+			}
+			if (UOConfig.isEstrogenFixEnabled()) {
+				LOGGER.info("Estrogen fix enabled in config, processing on server start");
+				processWorldEstrogenFix(server);
 			}
 		});
 
@@ -181,6 +275,12 @@ public class UltimateOriginsUtilityMod implements ModInitializer {
 				InventoryUtils.loadConfig();
 				BlockUtils.loadConfig();
 				BlockUtils.replaceAllBlocksInWorld(world);
+			}
+			if (UOConfig.isEstrogenFixEnabled()) {
+				LOGGER.info("Estrogen fix enabled in config, processing newly loaded world: {}",
+						world.getRegistryKey());
+				BlockUtils.loadConfig();
+				BlockUtils.replaceAllEstrogenFixBlocksInWorld(world);
 			}
 		});
 	}
